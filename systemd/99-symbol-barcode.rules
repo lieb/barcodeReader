@@ -1,0 +1,10 @@
+# Symbol Technologies Bar Code Scanner 
+# KERNEL=="event*" is needed to filter the rules so this start rule only fires once (last
+
+# add starts daemon
+SUBSYSTEM=="input", KERNEL=="event*", ACTION=="add", ATTRS{idVendor}=="05e0", ATTRS{idProduct}=="0200",\
+ SYMLINK+="input/symbolBarecode", MODE="0666", RUN+="/usr/local/libexec/symbol-start.sh '$env{ID_SERIAL}' '$links' '$devnode' 'start'"
+
+# remove tells systemd to stop (send SIGTERM) to the daemon
+SUBSYSTEM=="input", ACTION=="remove", ATTRS{idVendor}=="05e0", ATTRS{idProduct}=="0200",\
+ RUN+="/usr/local/libexec/symbol-start.sh '$env{ID_SERIAL}' '$links' '$devnode' 'stop'"

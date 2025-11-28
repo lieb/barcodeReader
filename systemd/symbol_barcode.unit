@@ -1,0 +1,10 @@
+[Unit]
+Description=Symbol barecode reader
+After=dev-ttyMyDevice.device
+Requires=dev-ttyMyDevice.device
+
+[Service]
+ExecStart=/usr/local/bin/my-service --port /dev/ttyMyDevice
+Restart=always
+[Install]
+WantedBy=multi-user.target
