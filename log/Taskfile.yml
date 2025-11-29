@@ -1,0 +1,40 @@
+version: '3'
+
+tasks:
+  default:
+    cmds:
+      - go-task -l
+
+  test:
+    desc: Do all log tests in sequence
+    cmds:
+      - task: basic
+      - task: attrs
+      - task: multi
+      - task: levels
+
+# individual tests
+  chan:
+    desc: Test chan based log
+    cmds:
+      - go test -run=TestChan
+
+  basic:
+    desc: Test basic log functions
+    cmds:
+      - go test -run=TestLog
+
+  attrs:
+    desc: Test multiple attributes
+    cmds:
+      - go test -run=TestAttr
+      
+  multi:
+    desc: Test multiple component logs
+    cmds:
+      - go test -run=TestMulti
+
+  levels:
+    desc: Test multiple log levels
+    cmds:
+      - go test -run=TestLevel
