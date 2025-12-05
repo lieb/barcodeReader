@@ -1,0 +1,18 @@
+version: '3'
+
+tasks:
+  default:
+    cmds:
+      - go-task -l
+
+  build:
+    desc: Build Barcode reader daemon app
+    cmds:
+      - git describe > ../config/version.txt
+      - defer: rm -f ../config/version.txt
+      - go build
+      - echo Finished barcode daemon build
+
+  test:
+    desc: Run all unit tests
+    cmds:
