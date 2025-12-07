@@ -110,11 +110,16 @@ func eventToKey(in *evdev.InputDevice) (*KeyEvent, error) {
 }
 
 // EventsToChar read enough events to produce a keyboard char
+// This emulates a US-ASCII keyboard (more or less). It does not implement the full 108 key+ layout
+// and some keys will cause an error in the log. The primary reason for the range it has is to handle
+// some 2D (QR) codes that may have a fuller alphabet than your typical 1D barcode like a UPC.EventsToChar
+// the emulation also does not handle "N key rollover" which would be more appropriate for an actual keyboard.
 func EventsToChar(in *evdev.InputDevice) (string, error) {
 	var (
 		err            error
 		ch             string
 		lshift, rshift bool
+		capslk         bool
 		lalt, ralt     bool
 		lctrl, rctrl   bool
 		lmeta, rmeta   bool
@@ -183,6 +188,12 @@ loop:
 					} else {
 						rmeta = false
 					}
+				case evdev.KEY_CAPSLOCK:
+					if ke.State == press {
+						capslk = true
+					} else {
+						capslk = false
+					}
 				}
 				continue loop // modifiers just set state
 			} else { // an actual char save it for the release event
@@ -192,7 +203,7 @@ loop:
 				if ke.State == press {
 					if lctrl || rctrl {
 						ch = k.ctrl
-					} else if lshift || rshift {
+					} else if lshift || rshift || capslk {
 						ch = k.shift
 					} else if lalt || ralt {
 						ch = k.altgr
@@ -208,7 +219,12 @@ loop:
 			}
 
 		case evdev.EV_SYN:
-			continue loop // until we know what SYN_REPORT et al do...
+			if ke.Code == evdev.SYN_REPORT {
+				continue loop // what we'd expect at the end of the event sequence.
+			} else {
+				ScanLog.Trace("Strange EV_SYN code: %s", evdev.CodeName(ke.Type, ke.Code))
+				continue
+			}
 		}
 	}
 	return ch, err

@@ -175,7 +175,7 @@ main:
 			break main
 		default:
 			if err = EventReader(ctx, eventFile, fifoFile); err != nil {
-				Log.Error("EventHandler error: %s", err)
+				ScanLog.Error("EventHandler error: %s", err)
 				break
 			}
 		}
