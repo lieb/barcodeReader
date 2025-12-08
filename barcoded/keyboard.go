@@ -109,6 +109,15 @@ func eventToKey(in *evdev.InputDevice) (*KeyEvent, error) {
 	return ke, err
 }
 
+// These need to be static so we can handle a string of modified keys
+var (
+	lshift, rshift bool
+	capslk         bool
+	lalt, ralt     bool
+	lctrl, rctrl   bool
+	lmeta, rmeta   bool
+)
+
 // EventsToChar read enough events to produce a keyboard char
 // This emulates a US-ASCII keyboard (more or less). It does not implement the full 108 key+ layout
 // and some keys will cause an error in the log. The primary reason for the range it has is to handle
@@ -116,16 +125,11 @@ func eventToKey(in *evdev.InputDevice) (*KeyEvent, error) {
 // the emulation also does not handle "N key rollover" which would be more appropriate for an actual keyboard.
 func EventsToChar(in *evdev.InputDevice) (string, error) {
 	var (
-		err            error
-		ch             string
-		lshift, rshift bool
-		capslk         bool
-		lalt, ralt     bool
-		lctrl, rctrl   bool
-		lmeta, rmeta   bool
-		ke             *KeyEvent
-		k              KeyEntry
-		ok             bool
+		err error
+		ch  string
+		ke  *KeyEvent
+		k   KeyEntry
+		ok  bool
 	)
 loop:
 	for {
@@ -213,9 +217,14 @@ loop:
 						ch = k.plain
 					}
 					continue loop // to look for key release event
+				} else { // we have a char/string to return. Is it printable?
+					if len(ch) > 0 {
+						ScanLog.Trace("EventToChar returning %s", ch)
+						break loop
+					} else {
+						continue loop // ch is a "dead key", loop back to get another
+					}
 				}
-				ScanLog.Trace("EventToChar returning %s", ch)
-				break loop
 			}
 
 		case evdev.EV_SYN:
@@ -223,7 +232,7 @@ loop:
 				continue loop // what we'd expect at the end of the event sequence.
 			} else {
 				ScanLog.Trace("Strange EV_SYN code: %s", evdev.CodeName(ke.Type, ke.Code))
-				continue
+				continue loop
 			}
 		}
 	}
