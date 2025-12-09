@@ -17,7 +17,6 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
 package main
 
 import (
-	//"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -37,7 +36,6 @@ var (
 	fifoFile  string
 	logFile   string
 	logLevel  string
-	trans     string
 	MainLog   *log.Log
 	StartLog  *log.CompLog
 	ScanLog   *log.CompLog
@@ -54,8 +52,6 @@ func main() {
 	flag.BoolVarP(&showVersion, "version", "v", false, "Show version")
 	flag.StringVarP(&eventFile, "events", "i", config.DefaultEvents, "Event stream")
 	flag.StringVarP(&fifoFile, "fifo", "o", config.DefaultFIFO, "FIFO file for decoded scans")
-	flag.StringVarP(&trans, "translate", "T", "",
-		"Translate record terminator, \"<inEOR>:<outoutEOR>\"")
 	flag.StringVarP(&logFile, "logfile", "l", config.DefaultLog, "Log file")
 	flag.StringVarP(&logLevel, "level", "L", config.DefaultLogLevel, "Log reporting level")
 	flag.Parse()

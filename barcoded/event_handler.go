@@ -58,13 +58,14 @@ func EventReader(ctx context.Context, eventDev, fifoPath string) error {
 	defer in.Ungrab()
 
 	// Read events and queue them
+	ScanLog.Trace("Entering events loop")
 	for {
 		select {
 		case <-ctx.Done():
-			ScanLog.Trace("InputReader done")
+			ScanLog.Trace("EventReader done")
 			return err
 		default:
-			ch, err := EventsToChar(in)
+			ch, err := EventsToChar(ctx, in)
 			if err != nil {
 				ScanLog.Error("EventsToChar error: %s", err)
 				return err
