@@ -39,7 +39,7 @@ func init() {
 // and cobra makes an internal copy of those bits. Server can and does get them from here.
 var (
 	Version         string // Version from git tag
-	DefaultEvents   string = "/dev/input/symbolRAW"
+	DefaultEvents   string = "/dev/input/barcodeRAW"
 	DefaultFIFO     string = "/dev/barcodes"
 	DefaultLog      string = "/var/log/barcodes.log"
 	DefaultLogLevel string = "INFO"

@@ -1,0 +1,17 @@
+version: '3'
+
+tasks:
+  default:
+    cmds:
+      - go-task -l
+
+  install-symbol:
+    desc: Install Symbol barcode reader udev rule and systemd unit files
+      cmds:
+        - cp 99-symbol-barcode.rules /etc/udev/rules.d
+        - /usr/bin/udevadm control --reload
+        - cp symbol_barcode.unit /etc/systemd/system
+        - /usr/bin/systemctl daemon-reload
+        - /usr/bin/systemctl enable symbol_barcode.service
+
+

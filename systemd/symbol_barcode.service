@@ -1,0 +1,10 @@
+[Unit]
+Description=Symbol barecode reader
+After=dev-barcodes.device
+Requires=dev-barcodes.device
+
+[Service]
+ExecStart=/usr/local/bin/barcoded -i /dev/input/symbolRAW -o /dev/barcodes
+Restart=always
+[Install]
+WantedBy=multi-user.target
