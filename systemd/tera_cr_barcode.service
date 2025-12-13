@@ -1,0 +1,10 @@
+[Unit]
+Description=Tera barecode reader cradle
+After=dev-input-TeraCrRAW.device
+Requires=dev-input-TeraCrRaw.device
+
+[Service]
+ExecStart=/usr/local/libexec/barcoded -i /dev/input/TeraCrRAW -o /dev/tera_cr_barcodes
+Restart=always
+[Install]
+WantedBy=multi-user.target

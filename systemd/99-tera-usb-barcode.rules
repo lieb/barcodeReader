@@ -1,0 +1,13 @@
+# Tera HW0009 Barcode USB
+
+# add starts daemon
+SUBSYSTEM=="input", KERNEL=="event*", ACTION=="add",\
+    ATTRS{idVendor}=="0581", ATTRS{idProduct}=="0115",\
+    SYMLINK+="input/TeraUSBRAW", MODE="0644",\
+    TAG+="systemd",\
+    ENV{SYSTEMD_WANTS}="tera_usb_barcode.service"
+
+# remove tells systemd to stop (send SIGTERM) to the daemon
+SUBSYSTEM=="input", ACTION=="remove",\
+    ATTRS{idVendor}=="0581", ATTRS{idProduct}=="0115",\
+    RUN+="/usr/bin/systemctl stop tera_usb_barcode.service"

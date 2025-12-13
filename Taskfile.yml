@@ -1,0 +1,34 @@
+version: '3'
+
+tasks:
+  default:
+    cmds:
+      - go-task -l
+
+  build:
+    desc: Build Barcode reader daemon app
+    dir: ./barcoded
+    cmds:
+      - go-task build
+      - echo Done
+
+  install-all:
+    desc: Install the server and systemd files
+    cmds:
+      - task: install
+      - task: systemfiles
+      
+  install:
+    desc: Install the server daemon
+    dir: ./barcoded
+    cmds:
+      - go-task install
+      - echo Done
+
+  systemfiles:
+    desc: Install and activate all the system files
+    dir: ./systemd
+    cmds:
+      - go-task install-symbol
+      - go-task install-tera-cr
+      - go-task install-tera-usb

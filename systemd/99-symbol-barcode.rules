@@ -3,8 +3,9 @@
 # add starts daemon
 SUBSYSTEM=="input", KERNEL=="event*", ACTION=="add",\
     ATTRS{idVendor}=="05e0", ATTRS{idProduct}=="0200",\
-    SYMLINK+="input/symbolRAW", MODE="0666",\
-    RUN+="/usr/bin/systemctl start symbol_barcode.service"
+    SYMLINK+="input/symbolRAW", MODE="0644",\
+    TAG+="systemd",\
+    ENV{SYSTEMD_WANTS}="symbol_barcode.service"
 
 # remove tells systemd to stop (send SIGTERM) to the daemon
 SUBSYSTEM=="input", ACTION=="remove",\

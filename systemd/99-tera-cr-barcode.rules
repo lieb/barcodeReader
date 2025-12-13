@@ -1,0 +1,12 @@
+# Tera HW0009 Barcode Scanner cradle
+
+# add starts daemon
+SUBSYSTEM=="input", KERNEL=="event*", ACTION=="add",\
+    ATTRS{idVendor}=="0581", ATTRS{idProduct}=="011a",\
+    SYMLINK+="input/TeraCrRAW", MODE="0644",\
+    RUN+="/usr/bin/systemctl start tera_cr_barcode.service"
+
+# remove tells systemd to stop (send SIGTERM) to the daemon
+SUBSYSTEM=="input", ACTION=="remove",\
+    ATTRS{idVendor}=="0581", ATTRS{idProduct}=="011a",\
+    RUN+="/usr/bin/systemctl stop tera_cr_barcode.service"

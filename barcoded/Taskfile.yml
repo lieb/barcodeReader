@@ -13,6 +13,11 @@ tasks:
       - go build
       - echo Finished barcode daemon build
 
+  install:
+    desc: Install executable in /usr/local/libexec
+    deps: [build]
+    cmds:
+      - cp barcoded /usr/local/libexec
   test:
     desc: Run all unit tests
     cmds:

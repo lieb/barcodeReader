@@ -7,11 +7,27 @@ tasks:
 
   install-symbol:
     desc: Install Symbol barcode reader udev rule and systemd unit files
-      cmds:
-        - cp 99-symbol-barcode.rules /etc/udev/rules.d
-        - /usr/bin/udevadm control --reload
-        - cp symbol_barcode.unit /etc/systemd/system
-        - /usr/bin/systemctl daemon-reload
-        - /usr/bin/systemctl enable symbol_barcode.service
+    cmds:
+      - cp 99-symbol-barcode.rules /etc/udev/rules.d
+      - /usr/bin/udevadm control --reload
+      - cp symbol_barcode.service /etc/systemd/system
+      - /usr/bin/systemctl daemon-reload
+      - /usr/bin/systemctl enable symbol_barcode.service
 
+  install-tera-cr:
+    desc: Install Tera barcode cradle udev rule and systemd unit files
+    cmds:
+      - cp 99-tera-cr-barcode.rules /etc/udev/rules.d
+      - /usr/bin/udevadm control --reload
+      - cp tera_cr_barcode.service /etc/systemd/system
+      - /usr/bin/systemctl daemon-reload
+      - /usr/bin/systemctl enable tera_cr_barcode.service
 
+  install-tera-usb:
+    desc: Install Tera barcode USB udev rule and systemd unit files
+    cmds:
+      - cp 99-tera-usb-barcode.rules /etc/udev/rules.d
+      - /usr/bin/udevadm control --reload
+      - cp tera_usb_barcode.service /etc/systemd/system
+      - /usr/bin/systemctl daemon-reload
+      - /usr/bin/systemctl enable tera_usb_barcode.service

@@ -1,0 +1,10 @@
+[Unit]
+Description=Tera barecode reader USB
+After=dev-input-TeraUSBRAW.device
+Requires=dev-input-TeraUSBRAW.device
+
+[Service]
+ExecStart=/usr/local/libexec/barcoded -i /dev/input/TeraUSBRAW -o /dev/tera_usb_barcodes
+Restart=always
+[Install]
+WantedBy=multi-user.target
