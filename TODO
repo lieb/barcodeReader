@@ -1,37 +1,8 @@
 The goal of this is to have a USB barcode scanner work independently
 of the event system. This is for USB HID keyboard emulators.
 
-When a barcode scanner is plugged into the USB, a fifo file appears
-in /dev. A program opens the fifo and starts reading barcodes.
-* udev rule names scanner dev. it also runs a shell script to
-  start/stop the daemon.
-
-* systemd manages the user/system daemon
-
-* the daemon  does the following:
-   - the udev rule runs a shell script that does a systemctl start
-     of the daemon. The rule also does the systemctl stop when the
-     device is removed.
-
-   - opens the event dev file
-
-   - IOCTL's it with EVIOCGRAB. This removes it from Wayland's event
-     queue. We now have it all to ourselves.
-
-   - creates and opens a named pipe.
-
-   - waits for a reader to open the named pipe
-
-   - loops reading the events, translates to ascii, and writes
-     to the named pipe. Breaks the loop on a write error EPIPE.
-     Note it must also catch the SIGPIPE. This can be async if
-     the reading proc doesn't read but just closes/exits.
-
-   - Defer:
-      - UNGRAB
-      - Close of event fd
-      - Close of named pipe
-      - rm of named pipe.
+* build a small demo app to go grab book info from Google Books (because it is "free")
+  to demo a use case.
 
 github:
 https://github.com/ktolstikhin/barcode-scanner
@@ -42,3 +13,4 @@ https://github.com/sstallion/go-hid
 https://www.baeldung.com/linux/shell-run-script-usb-plugged
 https://lars.ingebrigtsen.no/2025/07/25/how-do-i-make-gnome-shell-under-wayland-ignore-an-input-device/
 https://stackoverflow.com/questions/41995349/why-does-ioctlfd-eviocgrab-1-cause-key-spam-sometimes
+https://linuxvox.com/blog/accessing-keys-from-linux-input-device/

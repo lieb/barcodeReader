@@ -1,0 +1,22 @@
+# Barcode Reader Daemon
+Most handheld barcode scanners emulate a USB/PS-2 keyboard. This makes for simple attachment to a PC but there are limitations to this approach. Since it emulates a keyboard, there is no special driver required but this also requires the user to be careful where the input focus is set when the reader is operating. What works reasonably well for a point of sale (POS) device where there is little to no keyboard input, it can wreak havoc on a desktop as ISBN codes get entered anywhere in the GUI that has the current focus. Users must first left-click into the form entry field in the correct window first, something we all forget from time to time.
+
+Direct keyboard emulation is also an exploit point for services like informatioin Kiosks. All it takes is for an exploit is to scan a code that contains a ^C that will, as all console keyboards will do, interrupt the program. This will either crash the kiosk or grant the user opem access to the rest of the system.
+
+The goal of this project is to have a USB barcode scanner work independently
+of the event system by capturing the reader as soon as it is plugged in and to redirect its input away from keyboard emulation and into a separate, isolated file in the `/dev` directory. The barcode reader just becomes a source of arbitrary text that a program can just read like any regular file.
+
+## How it works
+In simplest terms, when a barcode scanner is plugged into a USB, the system recognizes it and starts a background process to do the work. The process first creates and opens the appropriately named FIFO file in the `/dev` directory and then waits for another process to open the read end of the FIFO file. Once this second process successfully opens the FIFO, the background process opens and captures the scanner device. This removes the scanner from the GUI input system for exclusive access by the background process. It then waits for input from the scanner and processes the emulated keystrokes from the scanner and translates them into text for the destination process to read.
+
+The reading process handles its input just as if it was reading from the keyboard except that instead of reading from the keyboard as its standard input, it reads from the file in the `/dev` directory. This would be no different than reading its standard input if has been attached to a pipe instead of the keyboard.
+
+### The Fine Print
+The background process reads input device "events" just like the GUI windowing system or the kernel's command console. An event, say for the letter 'A' is a series of "events" that report that the "shift key" has been pressed down followed by the 'a' key being pressed down. There are also equivalent release events for this one character. All of this is normally handled inside the kernel and windowing system. The background process emulated only a portion of what the windowing system does. For example, 'Meta' or 'Function' keys are ignored. Basically, it only emulates the basic QWERTY keyboard printable characters and the 'control' (non-printable) characters. This is all that is needed for a barcode scanner. It also does not do typical keyboard functions like 'N-key rollover' or repeated characters by holding down the key for a period of time. Barcode scanners don't do these kinds of things so the emulator functions don't process them.
+
+The emulation also just emulates a standard US-Ascii keyboard whereas Linux and the windowing system can handle any and all language keyboards and full UTF-8 character sets. This is adequate for the various UPC, EAN, and ISBN labels. QR and other codes may also generate web URLs but these too are US-ASCII with escape conventions for both the non-printable and non-ASCII characters.
+
+This project assumes the operating system is Linux (6.17.7 or later) and the windowing system is the 'Wayland' graphics compositor. It could possibly run with the X11 windowing system but that has not been tested. Most current Linux distributions have already migrated to Wayland so this should not be a problem. It also depends on the Systemd 'init' system (Release 258 or later)for the device hotplug and background process handling. A 'headless' (no running GUI) system should also work since the keyboard input system is in the kernel/systemd.
+
+## Building
+The background process is written in GO. The installation also installs *udev* and systemd *unit* files that control the hotplug setup and teardown.
