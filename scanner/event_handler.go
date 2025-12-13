@@ -14,7 +14,7 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
-package main
+package scanner
 
 import (
 	"context"
@@ -23,6 +23,21 @@ import (
 
 	"github.com/holoplot/go-evdev"
 )
+
+type Scanner struct {
+	ctx            context.Context
+	lshift, rshift bool
+	capslk, numlk  bool
+	lalt, ralt     bool
+	lctrl, rctrl   bool
+	lmeta, rmeta   bool
+}
+
+func New(ctx context.Context) *Scanner {
+	s := &Scanner{
+		ctx: ctx,
+	}
+}
 
 // EventReader reads events from input system and outputs translated keystroke characters
 // This will hang until the fifo is opened for reading.
@@ -65,7 +80,7 @@ func EventReader(ctx context.Context, eventDev, fifoPath string) error {
 			ScanLog.Trace("EventReader done")
 			return err
 		default:
-			ch, err := EventsToChar(ctx, in)
+			ch, err := s.EventsToChar(ctx, in)
 			if err != nil {
 				ScanLog.Error("EventsToChar error: %s", err)
 				return err

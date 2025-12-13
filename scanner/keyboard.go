@@ -14,7 +14,7 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
-package main
+package scanner
 
 import (
 	"context"
@@ -30,29 +30,6 @@ const (
 	repeat  = 2 // key held down (for repeat...)
 )
 
-/*
- // Synchronization events.
-const (
-	SYN_REPORT    = 0
-	SYN_CONFIG    = 1
-	SYN_MT_REPORT = 2
-	SYN_DROPPED   = 3
-	SYN_MAX       = 0xf
-	SYN_CNT       = (SYN_MAX + 1)
-)
-// Misc events
-const (
-	MSC_SERIAL    = 0x00
-	MSC_PULSELED  = 0x01
-	MSC_GESTURE   = 0x02
-	MSC_RAW       = 0x03
-	MSC_SCAN      = 0x04
-	MSC_TIMESTAMP = 0x05
-	MSC_MAX       = 0x07
-	MSC_CNT       = (MSC_MAX + 1)
-)
-* */
-
 // These need to be static so we can handle a string of modified keys
 var (
 	lshift, rshift bool
@@ -63,24 +40,24 @@ var (
 )
 
 // ModifierPress
-func ModifierPress(e *evdev.InputEvent) {
+func (s *Scanner) ModifierPress(e *evdev.InputEvent) {
 	switch e.Code {
 	case evdev.KEY_LEFTCTRL:
-		lctrl = true
+		s.lctrl = true
 	case evdev.KEY_RIGHTCTRL:
-		rctrl = true
+		s.rctrl = true
 	case evdev.KEY_LEFTSHIFT:
-		lshift = true
+		s.lshift = true
 	case evdev.KEY_RIGHTSHIFT:
-		rshift = true
+		s.rshift = true
 	case evdev.KEY_LEFTALT:
-		lalt = true
+		s.lalt = true
 	case evdev.KEY_RIGHTALT:
-		ralt = true
+		s.ralt = true
 	case evdev.KEY_LEFTMETA:
-		lmeta = true
+		s.lmeta = true
 	case evdev.KEY_RIGHTMETA:
-		rmeta = true
+		s.rmeta = true
 	case evdev.KEY_CAPSLOCK:
 		if !capslk {
 			capslk = true
@@ -97,24 +74,24 @@ func ModifierPress(e *evdev.InputEvent) {
 }
 
 // ModifierRelease
-func ModifierRelease(e *evdev.InputEvent) {
+func (s *Scanner) ModifierRelease(e *evdev.InputEvent) {
 	switch e.Code {
 	case evdev.KEY_LEFTCTRL:
-		lctrl = false
+		s.lctrl = false
 	case evdev.KEY_RIGHTCTRL:
-		rctrl = false
+		s.rctrl = false
 	case evdev.KEY_LEFTSHIFT:
-		lshift = false
+		s.lshift = false
 	case evdev.KEY_RIGHTSHIFT:
-		rshift = false
+		s.rshift = false
 	case evdev.KEY_LEFTALT:
-		lalt = false
+		s.lalt = false
 	case evdev.KEY_RIGHTALT:
-		ralt = false
+		s.ralt = false
 	case evdev.KEY_LEFTMETA:
-		lmeta = false
+		s.lmeta = false
 	case evdev.KEY_RIGHTMETA:
-		rmeta = false
+		s.rmeta = false
 		// release on KEY_CAPSLOCK and KEY_NUMLOCK is a NOOP
 	}
 }
@@ -127,7 +104,7 @@ var keys = make(map[evdev.EvCode]int)
 // and some keys will cause an error in the log. The primary reason for the range it has is to handle
 // some 2D (QR) codes that may have a fuller alphabet than your typical 1D barcode like a UPC.EventsToChar
 // the emulation also does not handle "N key rollover" which would be more appropriate for an actual keyboard.
-func EventsToChar(ctx context.Context, in *evdev.InputDevice) (string, error) {
+func (s.Scanner) EventsToChar(ctx context.Context, in *evdev.InputDevice) (string, error) {
 	var (
 		err error
 		ch  string
@@ -175,7 +152,7 @@ loop:
 							if k.modifier {
 								ScanLog.Trace("ModifierPress: %s",
 									evdev.CodeName(e.Type, e.Code))
-								ModifierPress(e)
+								s.ModifierPress(e)
 							}
 						} else {
 							keys[e.Code] = keys[e.Code] + 1 // ignore all the repeats of this key
@@ -184,20 +161,20 @@ loop:
 						if k.modifier {
 							ScanLog.Trace("ModifierRelease: %s",
 								evdev.CodeName(e.Type, e.Code))
-							ModifierRelease(e)
+							s.ModifierRelease(e)
 						} else {
 
 							ScanLog.Trace("Printable %s, lctrl=%t rctrl=%t lshift=%t rshift=%t lalt=%t ralt=%t lmeta=%t rmeta=%t capslk=%t numlk=%t",
 								evdev.CodeName(e.Type, e.Code),
 								lctrl, rctrl, lshift, rshift, lalt, ralt,
 								lmeta, rmeta, capslk, numlk)
-							if lctrl || rctrl {
+							if s.lctrl || s.rctrl {
 								ch = k.ctrl
-							} else if lshift || rshift || capslk {
+							} else if s.lshift || s.rshift || s.capslk {
 								ch = k.shift
-							} else if lalt || ralt {
+							} else if s.lalt || s.ralt {
 								ch = k.altgr
-							} else if lmeta || rmeta {
+							} else if s.lmeta || s.rmeta {
 								ch = k.shift
 							} else {
 								ch = k.plain
