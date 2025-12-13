@@ -17,7 +17,6 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
 package scanner
 
 import (
-	"context"
 	"fmt"
 
 	"github.com/holoplot/go-evdev"
@@ -99,12 +98,12 @@ func (s *Scanner) ModifierRelease(e *evdev.InputEvent) {
 // KeyState
 var keys = make(map[evdev.EvCode]int)
 
-// EventsToChar read enough events to produce a keyboard char
+// GetChar read enough events to produce a keyboard char
 // This emulates a US-ASCII keyboard (more or less). It does not implement the full 108 key+ layout
-// and some keys will cause an error in the log. The primary reason for the range it has is to handle
-// some 2D (QR) codes that may have a fuller alphabet than your typical 1D barcode like a UPC.EventsToChar
-// the emulation also does not handle "N key rollover" which would be more appropriate for an actual keyboard.
-func (s.Scanner) EventsToChar(ctx context.Context, in *evdev.InputDevice) (string, error) {
+// and some keys will report an error in the log. The primary reason for the range it has is to handle
+// some 2D (QR) codes that may have a fuller alphabet than your typical 1D barcode like a UPC.
+// The emulation also does not handle "N key rollover" which would be more appropriate for an actual keyboard.
+func (s *Scanner) GetChar() (string, error) {
 	var (
 		err error
 		ch  string
@@ -113,44 +112,47 @@ func (s.Scanner) EventsToChar(ctx context.Context, in *evdev.InputDevice) (strin
 		ok  bool
 	)
 
-	ScanLog.Trace("Entering EventsToChar")
+	s.log.Trace("Entering GetChar")
 loop:
 	for {
 		select {
-		case <-ctx.Done():
-			ScanLog.Trace("EventsToChar done")
+		case <-s.ctx.Done():
+			s.log.Trace("GetChar done")
 			return "", err
 		default:
-			if e, err = in.ReadOne(); err != nil { // get a EV_MSC with MSC_SCAN
+			if e, err = s.in.ReadOne(); err != nil {
+				// The error is [io.EOF] only if no bytes were read.
+				// If an [io.EOF] happens after reading some but not all the bytes,
+				// Read returns [io.ErrUnexpectedEOF].
 				return "", fmt.Errorf("Input event read error: %s", err)
 			} else {
-				ScanLog.Trace("Read event %s, %s", e.TypeName(), e.CodeName())
+				s.log.Trace("Read event %s, %s", e.TypeName(), e.CodeName())
 			}
 			switch e.Type {
 			case evdev.EV_MSC:
 				if e.Code == evdev.MSC_SCAN {
-					ScanLog.Trace("Got EV_MSC+MSC_SCAN")
+					s.log.Trace("Got EV_MSC+MSC_SCAN")
 				} else {
-					ScanLog.Trace("Expected EV_MSC type and MSC_SCAN code, got %s and %s",
+					s.log.Trace("Expected EV_MSC type and MSC_SCAN code, got %s and %s",
 						e.TypeName(), e.CodeName())
 				}
 			case evdev.EV_SYN:
 				if e.Code == evdev.SYN_REPORT {
-					ScanLog.Trace("Got EV_SYN with SYN_REPORT")
+					s.log.Trace("Got EV_SYN with SYN_REPORT")
 				} else {
-					ScanLog.Trace("Strange EV_SYN code: %s", evdev.CodeName(e.Type, e.Code))
+					s.log.Trace("Strange EV_SYN code: %s", evdev.CodeName(e.Type, e.Code))
 				}
 			case evdev.EV_KEY:
 				if k, ok = KeyMap[e.Code]; !ok {
-					ScanLog.Trace("Unknown rendering for key: %s",
+					s.log.Trace("Unknown rendering for key: %s",
 						evdev.CodeName(e.Type, e.Code))
 				} else {
 					switch e.Value {
 					case press:
-						if keys[e.Code] == 0 { // this must be the first one...EventsToChar
+						if keys[e.Code] == 0 { // this must be the first one...GetChar
 							keys[e.Code] = 1
 							if k.modifier {
-								ScanLog.Trace("ModifierPress: %s",
+								s.log.Trace("ModifierPress: %s",
 									evdev.CodeName(e.Type, e.Code))
 								s.ModifierPress(e)
 							}
@@ -159,12 +161,12 @@ loop:
 						}
 					case release:
 						if k.modifier {
-							ScanLog.Trace("ModifierRelease: %s",
+							s.log.Trace("ModifierRelease: %s",
 								evdev.CodeName(e.Type, e.Code))
 							s.ModifierRelease(e)
 						} else {
 
-							ScanLog.Trace("Printable %s, lctrl=%t rctrl=%t lshift=%t rshift=%t lalt=%t ralt=%t lmeta=%t rmeta=%t capslk=%t numlk=%t",
+							s.log.Trace("Printable %s, lctrl=%t rctrl=%t lshift=%t rshift=%t lalt=%t ralt=%t lmeta=%t rmeta=%t capslk=%t numlk=%t",
 								evdev.CodeName(e.Type, e.Code),
 								lctrl, rctrl, lshift, rshift, lalt, ralt,
 								lmeta, rmeta, capslk, numlk)
@@ -180,23 +182,23 @@ loop:
 								ch = k.plain
 							}
 							if len(ch) > 0 { // just skip an empty rendering.
-								ScanLog.Trace("EventToChar returning [%s]", ch)
+								s.log.Trace("GetChar returning [%s]", ch)
 								break loop
 							}
 						}
 						keys[e.Code] = 0 // mark the key as done
 					case repeat:
-						ScanLog.Trace("Repeated key %s", evdev.CodeName(e.Type, e.Code))
+						s.log.Trace("Repeated key %s", evdev.CodeName(e.Type, e.Code))
 					default:
-						ScanLog.Trace("Key %s: unexpected value %d",
+						s.log.Trace("Key %s: unexpected value %d",
 							evdev.CodeName(e.Type, e.Code), int(e.Value))
 					}
 				}
 			default:
-				ScanLog.Trace("Unexpected event: %s, %s - skipped", e.TypeName(), e.CodeName())
+				s.log.Trace("Unexpected event: %s, %s - skipped", e.TypeName(), e.CodeName())
 			}
 		}
 	}
-	ScanLog.Trace("Exiting EventsToChar")
+	s.log.Trace("Exiting GetChar")
 	return ch, err
 }

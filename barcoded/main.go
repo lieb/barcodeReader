@@ -24,10 +24,12 @@ import (
 	"io/fs"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"github.com/lieb/barcodeReader/config"
 	"github.com/lieb/barcodeReader/log"
+	"github.com/lieb/barcodeReader/scanner"
 	flag "github.com/spf13/pflag"
 )
 
@@ -36,16 +38,16 @@ var (
 	fifoFile  string
 	logFile   string
 	logLevel  string
-	MainLog   *log.Log
-	StartLog  *log.CompLog
-	ScanLog   *log.CompLog
 )
 
 // main
 func main() {
 	var (
 		showVersion bool
+		Log         *log.Log
+		MainLog     *log.CompLog
 		logDest     io.Writer
+		out         *os.File
 		err         error
 	)
 
@@ -65,22 +67,21 @@ func main() {
 	if logFile == "-" {
 		logDest = os.Stderr
 	} else {
-		logDest, err = os.Create(logFile)
+		logDest, err = os.OpenFile(logFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 		if err != nil {
 			_, _ = fmt.Fprintf(os.Stderr, "Open of log file failed: %s, Aborting", err)
 			os.Exit(1) // don't panic, just leave after saying goodbye
 		}
 	}
 	// set up logging
-	if MainLog, err = log.NewLog(logDest, logLevel); err != nil {
+	if Log, err = log.NewLog(logDest, logLevel); err != nil {
 		err = fmt.Errorf("Error: '%s', default to 'INFO'", logLevel)
-		if MainLog, err = log.NewLog(logDest, "INFO"); err != nil {
+		if Log, err = log.NewLog(logDest, "INFO"); err != nil {
 			err = fmt.Errorf("Can't fallback open log for even with 'INFO': %s", err)
 			panic(err.Error())
 		}
 	}
-	StartLog = MainLog.NewCompLog("Startup")
-	ScanLog = MainLog.NewCompLog("Scan")
+	MainLog = Log.NewCompLog("Main")
 
 	ctx, done := context.WithCancel(context.Background())
 	// Handle signals so we can clean up event stuff
@@ -100,82 +101,115 @@ func main() {
 			switch sig {
 			case syscall.SIGHUP:
 				if f, e := os.Open(fifoFile); e != nil {
-					StartLog.Error("Fifo open in signal SIGHUP failed: %s", e)
+					MainLog.Error("Fifo open in signal SIGHUP failed: %s", e)
 				} else {
 					f.Close()
 				}
-				StartLog.Trace("SIGHUP signal received")
+				MainLog.Trace("SIGHUP signal received")
 				done()
 			case syscall.SIGINT:
 				if f, e := os.Open(fifoFile); e != nil {
-					StartLog.Error("Fifo open in signal SIGINT failed: %s", e)
+					MainLog.Error("Fifo open in signal SIGINT failed: %s", e)
 				} else {
 					f.Close()
 				}
-				StartLog.Trace("SIGINT signal received")
+				MainLog.Trace("SIGINT signal received")
 				done()
 			case syscall.SIGTERM:
 				if f, e := os.Open(fifoFile); e != nil {
-					StartLog.Error("Fifo open in signal SIGTERM failed: %s", e)
+					MainLog.Error("Fifo open in signal SIGTERM failed: %s", e)
 				} else {
 					f.Close()
 				}
-				StartLog.Trace("SIGTERM signal received")
+				MainLog.Trace("SIGTERM signal received")
 				done()
 			case syscall.SIGQUIT:
 				if f, e := os.Open(fifoFile); e != nil {
-					StartLog.Error("Fifo open in signal SIGQUIT failed: %s", e)
+					MainLog.Error("Fifo open in signal SIGQUIT failed: %s", e)
 				} else {
 					f.Close()
 				}
-				StartLog.Trace("SIGQUIT signal received")
+				MainLog.Trace("SIGQUIT signal received")
 				done()
 			case syscall.SIGPIPE:
 				// more stuff to handle the client of our FIFO
-				StartLog.Trace("SIGPIPE signal received")
+				MainLog.Trace("SIGPIPE signal received")
 			default:
-				StartLog.Info("Ignored signal %s", sig)
+				MainLog.Info("Ignored signal %s", sig)
 
 			}
 		}
 	}()
 
-	StartLog.Debug("Set up our FIFO at %s", fifoFile)
+	MainLog.Info("Starting service with event device %s to output file %s", eventFile, fifoFile)
 	if err = syscall.Mkfifo(fifoFile, 0644); err != nil {
 		if errors.Is(err, fs.ErrExist) { // get rid of and replace it
 			if err = syscall.Unlink(fifoFile); err != nil {
-				StartLog.Error("Unlink of existing fifo %s failed", fifoFile, err)
+				MainLog.Error("Unlink of existing fifo %s failed", fifoFile, err)
 				return
 			} else {
 				if err = syscall.Mkfifo(fifoFile, 0644); err != nil {
-					StartLog.Error("Failed retry to create FIFO file %s",
+					MainLog.Error("Failed retry to create FIFO file %s",
 						fifoFile, err)
 					return
 				}
 			}
 		} else {
 
-			StartLog.Error("Failed to create FIFO file %s", fifoFile, err)
+			MainLog.Error("Failed to create FIFO file %s", fifoFile, err)
 			return
 		}
 	}
 	defer syscall.Unlink(fifoFile)
 
-	StartLog.Debug("Starting main loop")
+	MainLog.Debug("Starting main loop for %s and %s", eventFile, fifoFile)
 	// repeat with exit only on errors
 main:
-	for {
+	for { // restart scanning
 		select {
 		case <-ctx.Done():
-			StartLog.Trace("Leaving main loop")
-			break main
+			break main // our chain has been jerked
 		default:
-			if err = EventReader(ctx, eventFile, fifoFile); err != nil {
-				ScanLog.Error("EventHandler error: %s", err)
-				break
+			MainLog.Trace("Open output fifo %s", fifoFile)
+			// we wait here in OpenFile for an active reader before we capture the input device
+			if out, err = os.OpenFile(fifoFile, os.O_WRONLY, 0644); err != nil { // waits for a reader
+				MainLog.Error("Open of fifo failed: %s", err)
+				break main
 			}
+			// we have an active reader so give them stuff
+			if s, err := scanner.New(ctx, eventFile, Log); err != nil {
+				MainLog.Error("Failed to open scanner: %s", err)
+				out.Close()
+				break main
+			} else {
+			copyloop:
+				for { // copy chars to FIFO
+					ch, err := s.GetChar()
+					if err != nil {
+						MainLog.Error("GetChar error: %s", err)
+						break copyloop
+					}
+					//Log.Trace("Write %s to fifo", ch)
+					n, err := out.WriteString(ch)
+					if err != nil {
+						MainLog.Trace("Write err as string: '%s'", err.Error())
+						if strings.Contains(err.Error(), "broken pipe") {
+							MainLog.Debug("Tried to write %s to the closed fifo")
+							break copyloop
+						} else {
+							MainLog.Error("Error while writing to fifo: %v", err)
+							break copyloop
+						}
+					} else if n != len(ch) {
+						MainLog.Error("Failed write the to the fifo, tried %d, got %d",
+							len(ch), n)
+						break copyloop
+					}
+				}
+			}
+			out.Close()
 		}
 	}
 
-	StartLog.Info("Shutting down")
+	MainLog.Info("Shutting down %s to %s", eventFile, fifoFile)
 }
