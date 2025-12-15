@@ -186,28 +186,32 @@ main:
 				for { // copy chars to FIFO
 					ch, err := s.GetChar()
 					if err != nil {
-						MainLog.Error("GetChar error: %s", err)
-						break copyloop
+						if err != io.EOF && err != io.ErrUnexpectedEOF {
+							MainLog.Error("GetChar error not from an EOF: %s", err)
+							// break main
+						}
+						break copyloop // in any event we are done
 					}
 					//Log.Trace("Write %s to fifo", ch)
 					n, err := out.WriteString(ch)
 					if err != nil {
-						MainLog.Trace("Write err as string: '%s'", err.Error())
 						if strings.Contains(err.Error(), "broken pipe") {
-							MainLog.Debug("Tried to write %s to the closed fifo")
-							break copyloop
+							MainLog.Debug("Tried to write %s to %s (closed)",
+								ch, fifoFile)
 						} else {
-							MainLog.Error("Error while writing to fifo: %v", err)
-							break copyloop
+							MainLog.Error("Unexpected error while writing to %s: %s",
+								fifoFile, err)
 						}
+						break copyloop
 					} else if n != len(ch) {
-						MainLog.Error("Failed write the to the fifo, tried %d, got %d",
-							len(ch), n)
+						MainLog.Error("Failed write the to %s, tried %d, got %d",
+							fifoFile, ch, n)
 						break copyloop
 					}
 				}
+				s.Close()
+				out.Close()
 			}
-			out.Close()
 		}
 	}
 

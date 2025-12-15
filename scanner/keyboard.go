@@ -29,15 +29,6 @@ const (
 	repeat  = 2 // key held down (for repeat...)
 )
 
-// These need to be static so we can handle a string of modified keys
-var (
-	lshift, rshift bool
-	capslk, numlk  bool
-	lalt, ralt     bool
-	lctrl, rctrl   bool
-	lmeta, rmeta   bool
-)
-
 // ModifierPress
 func (s *Scanner) ModifierPress(e *evdev.InputEvent) {
 	switch e.Code {
@@ -58,16 +49,16 @@ func (s *Scanner) ModifierPress(e *evdev.InputEvent) {
 	case evdev.KEY_RIGHTMETA:
 		s.rmeta = true
 	case evdev.KEY_CAPSLOCK:
-		if !capslk {
-			capslk = true
+		if !s.capslk {
+			s.capslk = true
 		} else {
-			capslk = false
+			s.capslk = false
 		}
 	case evdev.KEY_NUMLOCK:
-		if !numlk {
-			numlk = true
+		if !s.numlk {
+			s.numlk = true
 		} else {
-			numlk = false
+			s.numlk = false
 		}
 	}
 }
@@ -95,8 +86,29 @@ func (s *Scanner) ModifierRelease(e *evdev.InputEvent) {
 	}
 }
 
-// KeyState
-var keys = make(map[evdev.EvCode]int)
+// GetMods get the current modifiers KeyState
+func (s *Scanner) GetMods() int {
+	var (
+		mods int
+	)
+
+	if s.lshift || s.rshift {
+		mods |= Shift
+	}
+	if s.lctrl || s.rctrl {
+		mods |= Ctrl
+	}
+	if s.lalt || s.ralt {
+		mods |= Alt
+	}
+	if s.lmeta || s.rmeta {
+		mods |= Meta
+	}
+	if s.capslk || s.numlk {
+		mods |= Shift
+	}
+	return mods
+}
 
 // GetChar read enough events to produce a keyboard char
 // This emulates a US-ASCII keyboard (more or less). It does not implement the full 108 key+ layout
@@ -105,11 +117,12 @@ var keys = make(map[evdev.EvCode]int)
 // The emulation also does not handle "N key rollover" which would be more appropriate for an actual keyboard.
 func (s *Scanner) GetChar() (string, error) {
 	var (
-		err error
-		ch  string
-		e   *evdev.InputEvent
-		k   KeyEntry
-		ok  bool
+		err  error
+		ch   string
+		mods int
+		e    *evdev.InputEvent
+		k    KeyEntry
+		ok   bool
 	)
 
 	s.log.Trace("Entering GetChar")
@@ -117,29 +130,24 @@ loop:
 	for {
 		select {
 		case <-s.ctx.Done():
-			s.log.Trace("GetChar done")
-			return "", err
+			return "", fmt.Errorf("GetChar context exit")
 		default:
 			if e, err = s.in.ReadOne(); err != nil {
 				// The error is [io.EOF] only if no bytes were read.
 				// If an [io.EOF] happens after reading some but not all the bytes,
 				// Read returns [io.ErrUnexpectedEOF].
-				return "", fmt.Errorf("Input event read error: %s", err)
+				return "", err
 			} else {
 				s.log.Trace("Read event %s, %s", e.TypeName(), e.CodeName())
 			}
 			switch e.Type {
 			case evdev.EV_MSC:
-				if e.Code == evdev.MSC_SCAN {
-					s.log.Trace("Got EV_MSC+MSC_SCAN")
-				} else {
+				if e.Code != evdev.MSC_SCAN {
 					s.log.Trace("Expected EV_MSC type and MSC_SCAN code, got %s and %s",
 						e.TypeName(), e.CodeName())
 				}
 			case evdev.EV_SYN:
-				if e.Code == evdev.SYN_REPORT {
-					s.log.Trace("Got EV_SYN with SYN_REPORT")
-				} else {
+				if e.Code != evdev.SYN_REPORT {
 					s.log.Trace("Strange EV_SYN code: %s", evdev.CodeName(e.Type, e.Code))
 				}
 			case evdev.EV_KEY:
@@ -149,44 +157,29 @@ loop:
 				} else {
 					switch e.Value {
 					case press:
-						if keys[e.Code] == 0 { // this must be the first one...GetChar
-							keys[e.Code] = 1
-							if k.modifier {
-								s.log.Trace("ModifierPress: %s",
+						if k.modifier {
+							s.log.Trace("ModifierPress: %s",
+								evdev.CodeName(e.Type, e.Code))
+							s.ModifierPress(e)
+						} else { // capture the char on press, return on releaee
+							ch, ok = k.chars[s.GetMods()]
+							if ok {
+								s.log.Trace("Printable %s as [%s], mods %x",
+									evdev.CodeName(e.Type, e.Code), ch, mods)
+							} else {
+								s.log.Trace("Not printable %s",
 									evdev.CodeName(e.Type, e.Code))
-								s.ModifierPress(e)
 							}
-						} else {
-							keys[e.Code] = keys[e.Code] + 1 // ignore all the repeats of this key
 						}
 					case release:
 						if k.modifier {
 							s.log.Trace("ModifierRelease: %s",
 								evdev.CodeName(e.Type, e.Code))
 							s.ModifierRelease(e)
-						} else {
-
-							s.log.Trace("Printable %s, lctrl=%t rctrl=%t lshift=%t rshift=%t lalt=%t ralt=%t lmeta=%t rmeta=%t capslk=%t numlk=%t",
-								evdev.CodeName(e.Type, e.Code),
-								lctrl, rctrl, lshift, rshift, lalt, ralt,
-								lmeta, rmeta, capslk, numlk)
-							if s.lctrl || s.rctrl {
-								ch = k.ctrl
-							} else if s.lshift || s.rshift || s.capslk {
-								ch = k.shift
-							} else if s.lalt || s.ralt {
-								ch = k.altgr
-							} else if s.lmeta || s.rmeta {
-								ch = k.shift
-							} else {
-								ch = k.plain
-							}
-							if len(ch) > 0 { // just skip an empty rendering.
-								s.log.Trace("GetChar returning [%s]", ch)
-								break loop
-							}
-						}
-						keys[e.Code] = 0 // mark the key as done
+						} else if len(ch) > 0 { // just skip an empty rendering.
+							s.log.Trace("GetChar returning [%s]", ch)
+							break loop
+						} // else loop back for a good one
 					case repeat:
 						s.log.Trace("Repeated key %s", evdev.CodeName(e.Type, e.Code))
 					default:
