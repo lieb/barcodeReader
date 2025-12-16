@@ -1,16 +1,4 @@
 The goal of this is to have a USB barcode scanner work independently
 of the event system. This is for USB HID keyboard emulators.
 
-* build a small demo app to go grab book info from Google Books (because it is "free")
-  to demo a use case.
-
-github:
-https://github.com/ktolstikhin/barcode-scanner
-https://github.com/pteich/usbsymbolreader
-https://github.com/vpatron/barcode_scanner_python
-https://medium.com/@dynamicy/stop-trusting-dev-ttyusb0-using-udev-rules-for-stable-device-naming-on-linux-adc878f19ee9
-https://github.com/sstallion/go-hid
-https://www.baeldung.com/linux/shell-run-script-usb-plugged
-https://lars.ingebrigtsen.no/2025/07/25/how-do-i-make-gnome-shell-under-wayland-ignore-an-input-device/
-https://stackoverflow.com/questions/41995349/why-does-ioctlfd-eviocgrab-1-cause-key-spam-sometimes
-https://linuxvox.com/blog/accessing-keys-from-linux-input-device/
+* Grok how to make the Tera Bluetooth work.
