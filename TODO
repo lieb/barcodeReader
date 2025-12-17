@@ -2,3 +2,8 @@ The goal of this is to have a USB barcode scanner work independently
 of the event system. This is for USB HID keyboard emulators.
 
 * Grok how to make the Tera Bluetooth work.
+
+* Add the options -M, --mode=<octal number> and -G, --group=<decimal number>
+  to the barcoded command line. Right now it is hardwired.
+
+
