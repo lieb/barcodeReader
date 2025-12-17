@@ -31,3 +31,30 @@ tasks:
       - cp tera_usb_barcode.service /etc/systemd/system
       - /usr/bin/systemctl daemon-reload
       - /usr/bin/systemctl enable tera_usb_barcode.service
+
+  uninstall-symbol:
+    desc: Remove Symbol barcode reader udev rule and systemd unit files
+    cmds:
+      - rm /etc/udev/rules.d/99-symbol-barcode.rules
+      - /usr/bin/udevadm control --reload
+      - /usr/bin/systemctl disable symbol_barcode.service
+      - rm /etc/systemd/system/symbol_barcode.service
+      - /usr/bin/systemctl daemon-reload
+
+  uninstall-tera-cr:
+    desc: Remove Tera barcode cradle udev rule and systemd unit files
+    cmds:
+      - rm /etc/udev/rules.d/99-tera-cr-barcode.rules
+      - /usr/bin/udevadm control --reload
+      - /usr/bin/systemctl disable tera_cr_barcode.service
+      - rm /etc/systemd/system/tera_cr_barcode.service
+      - /usr/bin/systemctl daemon-reload
+
+  uninstall-tera-usb:
+    desc: Remove Tera barcode USB udev rule and systemd unit files
+    cmds:
+      - rm /etc/udev/rules.d/99-tera-usb-barcode.rules
+      - /usr/bin/udevadm control --reload
+      - /usr/bin/systemctl disable tera_usb_barcode.service
+      - rm /etc/systemd/system/tera_usb_barcode.service
+      - /usr/bin/systemctl daemon-reload

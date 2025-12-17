@@ -3,7 +3,7 @@
 # add starts daemon
 SUBSYSTEM=="input", KERNEL=="event*", ACTION=="add",\
     ATTRS{idVendor}=="05e0", ATTRS{idProduct}=="0200",\
-    SYMLINK+="input/symbolRAW", MODE="0644",\
+    SYMLINK+="input/symbolRAW",\
     TAG+="systemd",\
     ENV{SYSTEMD_WANTS}="symbol_barcode.service"
 

@@ -3,7 +3,7 @@
 # add starts daemon
 SUBSYSTEM=="input", KERNEL=="event*", ACTION=="add",\
     ATTRS{idVendor}=="0581", ATTRS{idProduct}=="0115",\
-    SYMLINK+="input/TeraUSBRAW", MODE="0644",\
+    SYMLINK+="input/TeraUSBRAW",\
     TAG+="systemd",\
     ENV{SYSTEMD_WANTS}="tera_usb_barcode.service"
 

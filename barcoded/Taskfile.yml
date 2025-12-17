@@ -18,6 +18,8 @@ tasks:
     deps: [build]
     cmds:
       - cp barcoded /usr/local/libexec
-  test:
-    desc: Run all unit tests
+  uninstall:
+    desc: Remove the executable from /usr/local/libexec
     cmds:
+      - rm /usr/local/libexec/barcoded
+
